@@ -123,3 +123,92 @@ class SetupActivity : AppCompatActivity() {
         scroll.addView(layout)
         return scroll
     }
+    private fun saveSettings() {
+        val pin = pinInput.text.toString().trim()
+        if (pin.length < 4) {
+            Toast.makeText(this, "पिन कम्तीमा ४ अंकको हुनुपर्छ", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val numbers = numbersInput.text.toString()
+            .split(",")
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .toSet()
+
+        if (numbers.isEmpty()) {
+            Toast.makeText(this, "कम्तीमा एउटा विश्वासिलो नम्बर हाल्नुहोस्", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        PrefsHelper.savePin(this, pin)
+        PrefsHelper.saveCodeMode(this, codeModeSwitch.isChecked)
+        PrefsHelper.saveTrustedNumbers(this, numbers)
+        PrefsHelper.saveReturnMessage(this, messageInput.text.toString())
+        PrefsHelper.setSetupDone(this, true)
+
+        Toast.makeText(this, "सेटिङ सुरक्षित भयो", Toast.LENGTH_SHORT).show()
+        checkStatus()
+    }
+
+    private fun requestAllPermissions() {
+        val notGranted = requiredPermissions.filter {
+            ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
+        }
+        if (notGranted.isNotEmpty()) {
+            ActivityCompat.requestPermissions(this, notGranted.toTypedArray(), 100)
+        } else {
+            Toast.makeText(this, "साधारण अनुमति पहिले नै छ", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun openAccessibilitySettings() {
+        Toast.makeText(
+            this,
+            "सूचीमा 'Phone Guard' खोजेर सक्रिय गर्नुहोस्",
+            Toast.LENGTH_LONG
+        ).show()
+        startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+    }
+
+    private fun requestDeviceAdmin() {
+        val componentName = ComponentName(this, DeviceAdminReceiver::class.java)
+        val intent = Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN).apply {
+            putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, componentName)
+            putExtra(
+                DevicePolicyManager.EXTRA_ADD_EXPLANATION,
+                "यसले चोरले एप मेटाउनबाट जोगाउँछ।"
+            )
+        }
+        startActivity(intent)
+    }
+
+    private fun requestBatteryOptExemption() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                data = Uri.parse("package:$packageName")
+            }
+            startActivity(intent)
+        }
+    }
+
+    private fun openOverlaySettings() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            val intent = Intent(
+                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:$packageName")
+            )
+            startActivity(intent)
+        }
+    }
+
+    private fun checkStatus() {
+        val done = PrefsHelper.isSetupDone(this)
+        statusText.text = if (done) {
+            "सेटअप पूरा भयो। एप पृष्ठभूमिमा काम गरिरहनेछ।"
+        } else {
+            "सेटअप अझै पूरा भएको छैन।"
+        }
+    }
+}
+    
