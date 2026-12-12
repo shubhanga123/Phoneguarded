@@ -101,3 +101,56 @@ class GuardService : Service() {
         }
         handler.post(runnable)
     }
+        private fun startLocationUpdates() {
+        val locationRequest = LocationRequest.Builder(
+            Priority.PRIORITY_HIGH_ACCURACY, 2 * 60 * 1000L // हरेक २ मिनेटमा
+        ).build()
+
+        locationCallback = object : LocationCallback() {
+            override fun onLocationResult(result: LocationResult) {
+                val location = result.lastLocation ?: return
+                sendLocationSms(location)
+            }
+        }
+
+        try {
+            fusedLocationClient.requestLocationUpdates(
+                locationRequest,
+                locationCallback as LocationCallback,
+                mainLooper
+            )
+        } catch (e: SecurityException) {
+            e.printStackTrace()
+        }
+    }
+
+    private fun sendLocationSms(location: Location) {
+        if (requesterNumber.isEmpty()) return
+        val mapsLink = "https://maps.google.com/?q=${location.latitude},${location.longitude}"
+        val message = "फोनको हालको लोकेसन: $mapsLink"
+        try {
+            val smsManager = android.telephony.SmsManager.getDefault()
+            smsManager.sendTextMessage(requesterNumber, null, message, null, null)
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
+
+    private fun launchLostModeScreen() {
+        val intent = Intent(this, LostModeActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra("requester_number", requesterNumber)
+        }
+        startActivity(intent)
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        mediaPlayer?.release()
+        mediaPlayer = null
+        locationCallback?.let { fusedLocationClient.removeLocationUpdates(it) }
+        PrefsHelper.setLostModeActive(this, false)
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+}
