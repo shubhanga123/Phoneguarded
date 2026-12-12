@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Phone Guard</string>
+    <string name="accessibility_service_description">Phone Guard लाई चोरी भएको बेला पावर मेनु रोक्न र पिन माग्न अनुमति दिन्छ।</string>
+</resources>
